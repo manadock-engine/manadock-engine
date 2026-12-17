@@ -32,6 +32,10 @@ sources it pins, and the patches we wrote while chasing MTGO bugs on real Macs.
 **Want to just play?** You don't need any of this. [ManaDock](https://manadock.app/?utm_source=github&utm_medium=readme)
 installs and runs the official MTGO client in one click, free to start.
 
+**Play from your iPad or iPhone too.** With ManaDock Remote Play (beta), MTGO running on your Mac opens
+full screen on an iPad or iPhone, with the keys you need at hand and no stale taps on a bad connection.
+[See Remote Play](https://manadock.app/remote/?utm_source=github&utm_medium=readme)
+
 ## What you can reuse
 
 The Wine patches below fix problems that hit any WPF or .NET program on macOS, not only MTGO. They are
