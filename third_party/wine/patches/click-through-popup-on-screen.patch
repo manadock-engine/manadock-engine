@@ -1,0 +1,58 @@
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -4099,7 +4099,46 @@
+     free( list );
+     return after;
+ }
++
++/* MTGO shows a zoomed card in a click-through (WS_EX_TRANSPARENT) popup owned by the game window and keeps
++ * it on screen by comparing WinForms screen sizes, which are in pixels, with WPF window positions, which are
++ * in 96-dpi units. Above 96 dpi it takes the screen for wider than it is and puts the card past the right
++ * edge. Such a window can't be clicked or dragged, so moving it inside the work area of its monitor when it
++ * is shown or moved changes nothing else. */
++static void keep_click_through_popup_on_screen( WINDOWPOS *winpos )
++{
++    struct ratio dpi = get_thread_dpi();
++    MONITORINFO info;
++    RECT rect;
++    int dx = 0, dy = 0;
+ 
++    if ((winpos->flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE) &&
++        !(winpos->flags & SWP_SHOWWINDOW)) return;
++    if (!(get_window_long( winpos->hwnd, GWL_EXSTYLE ) & WS_EX_TRANSPARENT)) return;
++    if (get_window_long( winpos->hwnd, GWL_STYLE ) & WS_CHILD) return;
++    if (!get_window_relative( winpos->hwnd, GW_OWNER )) return;
++    if (!get_window_rect( winpos->hwnd, &rect, dpi )) return;
++    if (!(winpos->flags & SWP_NOMOVE)) OffsetRect( &rect, winpos->x - rect.left, winpos->y - rect.top );
++    if (!(winpos->flags & SWP_NOSIZE))
++    {
++        rect.right = rect.left + winpos->cx;
++        rect.bottom = rect.top + winpos->cy;
++    }
++    if (IsRectEmpty( &rect )) return;
++    info = monitor_info_from_rect( rect, dpi );
++    if (rect.right - rect.left > info.rcWork.right - info.rcWork.left ||
++        rect.bottom - rect.top > info.rcWork.bottom - info.rcWork.top) return;
++    if (rect.right > info.rcWork.right) dx = info.rcWork.right - rect.right;
++    if (rect.left < info.rcWork.left) dx = info.rcWork.left - rect.left;
++    if (rect.bottom > info.rcWork.bottom) dy = info.rcWork.bottom - rect.bottom;
++    if (rect.top < info.rcWork.top) dy = info.rcWork.top - rect.top;
++    if (!dx && !dy) return;
++    TRACE( "moving click-through popup %p by %d,%d to stay on screen\n", winpos->hwnd, dx, dy );
++    winpos->x = rect.left + dx;
++    winpos->y = rect.top + dy;
++    winpos->flags &= ~SWP_NOMOVE;
++}
++
+ /* NtUserSetWindowPos implementation */
+ BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y )
+ {
+@@ -4151,6 +4190,8 @@
+     }
+ 
+     context = set_thread_dpi_awareness_context( get_window_dpi_awareness_context( winpos->hwnd ));
++    if (NtUserGetAncestor( winpos->hwnd, GA_PARENT ) == get_desktop_window())
++        keep_click_through_popup_on_screen( winpos );
+ 
+     if (!calc_winpos( winpos, &old_rects, &new_rects )) goto done;
+ 

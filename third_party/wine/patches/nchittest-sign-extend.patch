@@ -1,0 +1,14 @@
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -2854,7 +2854,10 @@
+             break;
+         }
+         win_pt = map_dpi_point( pt, dpi, get_dpi_for_window( list[i] ));
+-        res = send_message( list[i], WM_NCHITTEST, 0, MAKELPARAM( win_pt.x, win_pt.y ));
++        /* MAKELONG, not MAKELPARAM: the point is sign-extended to 64 bits, as mouse messages are.
++         * A 64-bit app that reads it with IntPtr.ToInt32() (MTGO) otherwise overflows on any display
++         * above the primary one (negative y) and reports a resize border everywhere. */
++        res = send_message( list[i], WM_NCHITTEST, 0, MAKELONG( win_pt.x, win_pt.y ));
+         if (res != HTTRANSPARENT)
+         {
+             *hittest = res;  /* Found the window */

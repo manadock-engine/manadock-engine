@@ -1,0 +1,21 @@
+--- a/dlls/winemac.drv/cocoa_app.m
++++ b/dlls/winemac.drv/cocoa_app.m
+@@ -2231,6 +2231,18 @@
+         // movement deltas are invalidated.  Make sure the next mouse move event
+         // starts over from an absolute baseline.
+         forceNextMouseMoveAbsolute = TRUE;
++
++        /* On deactivation Wine moves its foreground to the desktop window.
++           AppKit can bring the same key window back without sending
++           windowDidBecomeKey, so Wine never learns the window has focus again
++           and typing goes nowhere (MTGO's login code box after switching to
++           Mail for the code). Tell Wine about the key window ourselves. */
++        {
++            WineWindow* keyWindow = (WineWindow*)[NSApp keyWindow];
++            if ([keyWindow isKindOfClass:[WineWindow class]] && [keyWindow isVisible] &&
++                !keyWindow.disabled && !keyWindow.noForeground && [keyWindow canBecomeKeyWindow])
++                [self windowGotFocus:keyWindow];
++        }
+     }
+ 
+     - (void)applicationDidResignActive:(NSNotification *)notification

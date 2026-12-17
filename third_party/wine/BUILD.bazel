@@ -1,0 +1,90 @@
+load("//third_party:native.bzl", "native_archive", "native_library")
+load("@native_artifacts//:configuration.bzl", "USE_IMPORTED_WINE")
+
+arm64_patches = [
+    "@mtgo_wine_patches//:anycpu-arm64.patch",
+    "@mtgo_wine_patches//:arm64x-native.patch",
+    "@mtgo_wine_patches//:arm64-unwind.patch",
+    "patches/macos-arm64-loader.patch",
+    "patches/macos-file-alignment.patch",
+    "patches/darwin-arm64-compat.patch",
+    "patches/darwin-arm64-pages.patch",
+]
+
+common_patches = [
+    "patches/wbem-path-marshaling.patch",
+    "patches/mtgo-card-art-crop.patch",
+    "patches/preserve-message-queue.patch",
+    "patches/skip-startup-window.patch",
+    "patches/aero-normal-color.patch",
+    "patches/macos-mtgo-identity.patch",
+    "patches/macos-dock-owner.patch",
+    "patches/macos-startup-transition.patch",
+    "patches/macos-dock-attention.patch",
+    "patches/macos-modal-focus.patch",
+    "patches/macos-file-panels.patch",
+    "patches/macos-keyboard-locale.patch",
+    "patches/preserve-minimized-surface.patch",
+    "patches/macos-main-thread-dispatch.patch",
+    "patches/macos-opengl-rectangles.patch",
+    "patches/wine-vulkan-portability.patch",
+    "patches/mtgo-audio.patch",
+    "patches/maximize-on-secondary-monitor.patch",
+    "patches/nchittest-sign-extend.patch",
+    "patches/no-screen-adjust-after-move.patch",
+    "patches/layered-skip-alpha-shape.patch",
+    "patches/uia-no-clients.patch",
+    "patches/layered-copy-instead-of-blend.patch",
+    "patches/png-zlib-arm64-speed.patch",
+    "patches/dwrite-cache-transformed-glyphs.patch",
+    "patches/remote-input-no-warp.patch",
+    "patches/macos-refocus-on-activate.patch",
+    "patches/click-through-popup-on-screen.patch",
+    "patches/ime-direct-keys-when-idle.patch",
+]
+
+native_library(
+    name = "wine",
+    kind = "wine",
+    source = "@mtgo_wine//:source",
+    deps = ["//third_party/gnutls:gnutls", "//third_party/freetype:freetype", "//third_party/moltenvk:moltenvk"],
+    tools = {
+        "//third_party/llvm_mingw:llvm_mingw": "llvm_mingw",
+        "//third_party/m4:m4": "m4",
+        "//third_party/bison:bison": "bison",
+        "//third_party/pkgconf:pkgconf": "pkgconf",
+    },
+    architecture_options = {
+        "arm64": {"patches": common_patches + arm64_patches},
+        "x86_64": {"patches": common_patches},
+    },
+    configure_options = [
+        "--enable-win64", "--with-mingw=llvm-mingw", "--disable-tests",
+        "--without-x", "--without-wayland", "--with-vulkan",
+        # pipe2() and dup3() exist only from macOS 27 (the SDK marks them macos(27.0)), but configure finds
+        # them in the 27 SDK and Wine then calls them unguarded. With our 13.0 deployment target they bind
+        # weakly to NULL on macOS 13-26, and the very first server pipe (server_pipe) crashed Wine with
+        # SIGSEGV: ".NET Framework 4.8.1 failed to install, wine exited with status 11" on macOS 26.6.
+        # Without them Wine uses pipe() + FD_CLOEXEC, as it always did on macOS.
+        "ac_cv_func_pipe2=no", "ac_cv_func_dup3=no",
+    ],
+    archives = {
+        "arm64": "@native_artifacts//:wine-arm64.tar.gz",
+        "x86_64": "@native_artifacts//:wine-x86_64.tar.gz",
+    } if USE_IMPORTED_WINE else {},
+    visibility = ["//visibility:public"],
+)
+
+native_archive(
+    name = "archive_arm64",
+    dependency = ":wine",
+    architecture = "arm64",
+    visibility = ["//visibility:public"],
+)
+
+native_archive(
+    name = "archive_x86_64",
+    dependency = ":wine_x86_64",
+    architecture = "x86_64",
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,19 @@
+--- a/dlls/winemac.drv/surface.c
++++ b/dlls/winemac.drv/surface.c
+@@ -86,6 +86,16 @@
+     CGColorSpaceRef colorspace;
+     CGImageRef image;
+     struct macdrv_win_data *data;
++
++    /* Cocoa animates the full-size window, not the Win32 iconic surface.
++     * Use the driver's own window data here: NtUserGetWindowLongW() takes win32u's user lock, and
++     * this function runs with the window surface locked (lock-order deadlock with set_window_pos). */
++    if ((data = get_win_data(window_surface->hwnd)))
++    {
++        BOOL minimized = data->minimized;
++        release_win_data(data);
++        if (minimized) return TRUE;
++    }
+ 
+     colorspace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+     image = CGImageCreate(color_info->bmiHeader.biWidth, abs(color_info->bmiHeader.biHeight), 8, 32,

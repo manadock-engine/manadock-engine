@@ -1,0 +1,3 @@
+bazel-*
+*.log
+.DS_Store

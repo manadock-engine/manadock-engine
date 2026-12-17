@@ -1,0 +1,55 @@
+--- a/dlls/imm32/ime.c
++++ b/dlls/imm32/ime.c
+@@ -550,6 +550,40 @@
+     return TRUE;
+ }
+ 
++/* With nothing being composed, digits, editing and navigation keys and Ctrl shortcuts don't go
++ * through the input method: the app gets them with their real virtual-key code, as with a plain
++ * keyboard layout. A key the IME takes reaches the app as VK_PROCESSKEY, and MTGO's numeric
++ * sign-in code box (Shiny.Core.Utils.ResponseCodeUtils.OnlyNumeric) throws away every key that is
++ * not a digit, so with any macOS input method selected the code (and Ctrl+V) could not be typed.
++ * During a composition everything still goes to the IME, so typing words with digits in them
++ * is unchanged. */
++static BOOL key_skips_idle_ime( UINT vkey, const BYTE *state )
++{
++    if (state && (state[VK_CONTROL] & 0x80)) return TRUE;
++    if (state && (state[VK_SHIFT] & 0x80) && vkey >= '0' && vkey <= '9') return FALSE;
++    if (vkey >= '0' && vkey <= '9') return TRUE;
++    if (vkey >= VK_NUMPAD0 && vkey <= VK_NUMPAD9) return TRUE;
++    switch (vkey)
++    {
++    case VK_BACK: case VK_TAB: case VK_ESCAPE: case VK_DELETE:
++    case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN:
++    case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
++        return TRUE;
++    }
++    return FALSE;
++}
++
++static BOOL input_context_is_composing( INPUTCONTEXT *ctx )
++{
++    COMPOSITIONSTRING *string;
++    BOOL composing = FALSE;
++
++    if (!(string = ImmLockIMCC( ctx->hCompStr ))) return FALSE;
++    composing = string->dwCompStrLen != 0;
++    ImmUnlockIMCC( ctx->hCompStr );
++    return composing;
++}
++
+ BOOL WINAPI ImeProcessKey( HIMC himc, UINT vkey, LPARAM lparam, BYTE *state )
+ {
+     INPUTCONTEXT *ctx;
+@@ -569,6 +603,11 @@
+         case VK_MENU:
+             ret = FALSE;
+     }
++    if (ret && key_skips_idle_ime( LOWORD(vkey), state ) && !input_context_is_composing( ctx ))
++    {
++        TRACE( "vkey %#x goes to the app, nothing is being composed\n", vkey );
++        ret = FALSE;
++    }
+     ImmUnlockIMC( himc );
+ 
+     return ret;

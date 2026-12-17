@@ -1,0 +1,43 @@
+Make MTGO sound work in Wine without modifying the game client.
+
+1. waveOutGetVolume() accepts a device identifier, as on Windows (WineHQ bug 60529).
+2. The resampler accepts IWMResamplerProps::SetHalfFilterLength() instead of failing with
+   E_NOTIMPL, which made NAudio's MediaFoundationResampler throw (WineHQ bug 60530).
+
+--- a/dlls/winmm/waveform.c
++++ b/dlls/winmm/waveform.c
+@@ -2890,8 +2890,16 @@
+ 
+     device = WINMM_GetDeviceFromHWAVE((HWAVE)hWaveOut);
+ 
+-    if(!WINMM_ValidateAndLock(device))
++    if(!WINMM_ValidateAndLock(device)){
++        /* Windows also accepts a device identifier instead of an open handle. Since Vista the
++         * volume is per application and starts at full scale, so report that. Applications such
++         * as MTGO multiply every sound by this value and were silent when it failed. */
++        if((UINT_PTR)hWaveOut < waveOutGetNumDevs() || (UINT_PTR)hWaveOut == (UINT_PTR)WAVE_MAPPER){
++            *out = 0xFFFFFFFF;
++            return MMSYSERR_NOERROR;
++        }
+         return MMSYSERR_INVALHANDLE;
++    }
+ 
+     hr = IAudioStreamVolume_GetChannelCount(device->volume, &channels);
+     if(FAILED(hr)){
+--- a/dlls/resampledmo/resampler.c
++++ b/dlls/resampledmo/resampler.c
+@@ -1266,8 +1266,12 @@
+ 
+ static HRESULT WINAPI resampler_props_SetHalfFilterLength(IWMResamplerProps *iface, LONG length)
+ {
+-    FIXME("iface %p, count %lu stub!\n", iface, length);
+-    return E_NOTIMPL;
++    /* The quality hint (1..60 on Windows) is accepted and ignored: swresample's default filter is
++     * used. Returning E_NOTIMPL made NAudio's MediaFoundationResampler throw, so applications such
++     * as MTGO disabled all sound. */
++    TRACE("iface %p, length %ld.\n", iface, length);
++    if (length < 1 || length > 60) return E_INVALIDARG;
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI resampler_props_SetUserChannelMtx(IWMResamplerProps *iface, ChMtxType *conversion_matrix)

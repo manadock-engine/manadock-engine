@@ -1,0 +1,55 @@
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -25,6 +25,7 @@
+ #endif
+ 
+ #include <assert.h>
++#include <stdlib.h>
+ #include "ntstatus.h"
+ #include "winternl.h"
+ #include "ddk/wdm.h"
+@@ -3910,6 +3911,7 @@
+  */
+ NTSTATUS server_send_hardware_message( HWND hwnd, UINT flags, const INPUT *input, LPARAM lparam )
+ {
++    static int no_warp = -1;
+     struct send_message_info info;
+     int prev_x, prev_y, new_x, new_y;
+     NTSTATUS ret;
+@@ -4002,7 +4004,10 @@
+     }
+     SERVER_END_REQ;
+ 
+-    if (!ret && (flags & SEND_HWMSG_INJECTED) && (prev_x != new_x || prev_y != new_y))
++    /* ManaDock's iPad remote sends its input with MANADOCK_REMOTE_INPUT set: the game gets the clicks at
++       their place, but the Mac's own pointer stays with the person working at the Mac. */
++    if (no_warp < 0) no_warp = getenv( "MANADOCK_REMOTE_INPUT" ) != NULL;
++    if (!ret && (flags & SEND_HWMSG_INJECTED) && (prev_x != new_x || prev_y != new_y) && !no_warp)
+         user_driver->pSetCursorPos( new_x, new_y );
+ 
+     if (wait)
+--- a/dlls/win32u/input.c
++++ b/dlls/win32u/input.c
+@@ -832,7 +832,21 @@
+     if (status) return FALSE;
+ 
+     /* query new position from graphics driver if we haven't updated recently */
+-    if (NtGetTickCount() - last_change > 100) ret = user_driver->pGetCursorPos( pt );
++    if (NtGetTickCount() - last_change > 100)
++    {
++        /* ManaDock: input sent from the iPad remote moves Windows' cursor but not the Mac's pointer. While
++           the Mac's pointer stays still, keep the position that input set, so hover popups stay open; once
++           the Mac's pointer moves, it wins again. */
++        static POINT mac_pt = { 0x7fffffff, 0x7fffffff };
++        static DWORD mac_moved;
++        POINT drv = *pt;
++        DWORD now = NtGetTickCount();
++        if ((ret = user_driver->pGetCursorPos( &drv )))
++        {
++            if (drv.x != mac_pt.x || drv.y != mac_pt.y) { mac_pt = drv; mac_moved = now; *pt = drv; }
++            else if ((int)(last_change - mac_moved) <= 0) *pt = drv;
++        }
++    }
+     if (!ret) return FALSE;
+ 
+     SetRect( &rect, pt->x, pt->y, pt->x, pt->y );

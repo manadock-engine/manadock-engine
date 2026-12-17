@@ -1,0 +1,58 @@
+--- a/dlls/win32u/window.c	2026-12-03 18:57:51
++++ b/dlls/win32u/window.c	2026-12-03 18:58:32
+@@ -2661,7 +2661,26 @@
+         user_driver->pSetLayeredWindowAttributes( hwnd, key, alpha, flags );
+         update_window_state( hwnd );
+     }
++
++    return ret;
++}
++
++/* The layered window's source is a plain 32-bpp DIB: a straight copy of it gives exactly what
++ * clearing the surface to black and alpha-blending it on top (constant alpha 255) gives. */
++static BOOL is_plain_32bpp_dib( HDC hdc )
++{
++    BITMAPOBJ *bmp;
++    BOOL ret = FALSE;
++    DC *dc;
+ 
++    if (!(dc = get_dc_ptr( hdc ))) return FALSE;
++    if ((bmp = GDI_GetObjPtr( dc->hBitmap, NTGDI_OBJ_BITMAP )))
++    {
++        ret = is_bitmapobj_dib( bmp ) && bmp->dib.dsBm.bmBitsPixel == 32 &&
++              bmp->dib.dsBmih.biCompression == BI_RGB;
++        GDI_ReleaseObj( dc->hBitmap );
++    }
++    release_dc_ptr( dc );
+     return ret;
+ }
+ 
+@@ -2747,15 +2766,24 @@
+         NtGdiSelectBitmap( hdc, surface->color_bitmap );
+ 
+         if (dirty) intersect_rect( &rect, &rect, dirty );
+-        NtGdiPatBlt( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, BLACKNESS );
+ 
+         src_rect = rect;
+         if (pts_src) OffsetRect( &src_rect, pts_src->x, pts_src->y );
+         NtGdiTransformPoints( hdc_src, (POINT *)&src_rect, (POINT *)&src_rect, 2, NtGdiDPtoLP );
+ 
+-        ret = NtGdiAlphaBlend( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+-                               hdc_src, src_rect.left, src_rect.top, src_rect.right - src_rect.left, src_rect.bottom - src_rect.top,
+-                               *(DWORD *)&src_blend, 0 );
++        /* WPF updates its whole window this way on every frame: one copy instead of a fill plus a
++         * per-pixel blend (they were ~25% of the render thread in MTGO's collection, 2026-12-03). */
++        if (src_rect.right - src_rect.left == rect.right - rect.left &&
++            src_rect.bottom - src_rect.top == rect.bottom - rect.top && is_plain_32bpp_dib( hdc_src ))
++            ret = NtGdiBitBlt( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
++                               hdc_src, src_rect.left, src_rect.top, SRCCOPY, 0, 0 );
++        else
++        {
++            NtGdiPatBlt( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, BLACKNESS );
++            ret = NtGdiAlphaBlend( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
++                                   hdc_src, src_rect.left, src_rect.top, src_rect.right - src_rect.left, src_rect.bottom - src_rect.top,
++                                   *(DWORD *)&src_blend, 0 );
++        }
+         if (ret) add_bounds_rect( &surface->bounds, &rect );
+ 
+         NtGdiDeleteObjectApp( hdc );

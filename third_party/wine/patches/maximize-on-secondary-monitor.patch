@@ -1,0 +1,33 @@
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -4544,6 +4544,7 @@
+     RECT rc_max, rc_primary;
+     DWORD adjusted_style;
+     MINMAXINFO minmax;
++    POINT asked_pos;
+     INT xinc, yinc;
+     RECT rc;
+     WND *win;
+@@ -4590,6 +4591,7 @@
+         release_win_ptr( win );
+     }
+ 
++    asked_pos = minmax.ptMaxPosition;
+     send_message( hwnd, WM_GETMINMAXINFO, 0, (LPARAM)&minmax );
+ 
+     /* if the app didn't change the values, adapt them for the current monitor */
+@@ -4607,6 +4609,14 @@
+         {
+             minmax.ptMaxPosition.x = rc_max.left - xinc;
+             minmax.ptMaxPosition.y = rc_max.top - yinc;
++        }
++        else if (minmax.ptMaxPosition.x != asked_pos.x || minmax.ptMaxPosition.y != asked_pos.y)
++        {
++            /* A position set by the app describes the primary monitor, as on Windows:
++             * move it to the monitor the window is on. */
++            MONITORINFO mon_info = monitor_info_from_window( hwnd, MONITOR_DEFAULTTOPRIMARY );
++            minmax.ptMaxPosition.x += mon_info.rcMonitor.left - rc_primary.left;
++            minmax.ptMaxPosition.y += mon_info.rcMonitor.top - rc_primary.top;
+         }
+     }
+ 

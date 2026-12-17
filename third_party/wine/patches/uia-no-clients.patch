@@ -1,0 +1,14 @@
+--- a/dlls/uiautomationcore/uia_main.c
++++ b/dlls/uiautomationcore/uia_main.c
+@@ -265,7 +265,10 @@
+ BOOL WINAPI UiaClientsAreListening(void)
+ {
+     TRACE("()\n");
+-    return TRUE;
++    /* On macOS no Windows accessibility client can attach (VoiceOver talks to Cocoa, not to UIA).
++       Answering TRUE made WPF build automation peers and raise automation events for every list
++       item it lays out, which costs a lot of CPU in big lists such as MTGO's collection. */
++    return FALSE;
+ }
+ 
+ /***********************************************************************

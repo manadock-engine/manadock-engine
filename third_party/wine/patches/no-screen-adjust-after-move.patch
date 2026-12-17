@@ -1,0 +1,43 @@
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -85,6 +85,9 @@
+ }
+ 
+ 
++/* The window whose "moved" event is being handled (main thread only); see -[WineWindow sendEvent:]. */
++static NSWindow* windowHandlingMoveEvent;
++
+ static BOOL frame_intersects_screens(NSRect frame, NSArray* screens)
+ {
+     NSScreen* screen;
+@@ -2620,6 +2623,21 @@
+     - (void) sendEvent:(NSEvent*)event
+     {
+         NSEventType type = event.type;
++
++        /* After every move Cocoa may adjust the window to its screen
++           (-_setFrameAfterMove:). For a window that draws its own title bar the
++           Windows side alone decides where it goes: dragged from one display to
++           another of a different size, Cocoa threw it aside, the drag brought
++           it back, and so on. Remember which window is handling its move event
++           so -setFrame:display:animate: can ignore that adjustment. */
++        if (type == NSEventTypeAppKitDefined && event.subtype == NSEventSubtypeWindowMoved &&
++            !([self styleMask] & NSWindowStyleMaskTitled))
++        {
++            windowHandlingMoveEvent = self;
++            [super sendEvent:event];
++            windowHandlingMoveEvent = nil;
++            return;
++        }
+ 
+         /* NSWindow consumes certain key-down events as part of Cocoa's keyboard
+            interface control.  For example, Control-Tab switches focus among
+@@ -2809,6 +2827,8 @@
+ 
+     - (void) setFrame:(NSRect)frameRect display:(BOOL)displayFlag animate:(BOOL)animateFlag
+     {
++        if (windowHandlingMoveEvent == self)
++            return;
+         if (displayFlag)
+             [self setAutodisplay:YES];
+         [super setFrame:frameRect display:displayFlag animate:animateFlag];

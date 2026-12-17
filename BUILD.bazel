@@ -1,0 +1,5 @@
+# The engine only: the ARM64 runtime ManaDock ships, and the x86_64 runtime for Intel Macs.
+exports_files(["LICENSE", "NOTICE", "global.json"])
+
+alias(name = "runtime_arm64", actual = "//src:runtime_arm64")
+alias(name = "runtime_x86_64", actual = "//src:runtime_x86_64")

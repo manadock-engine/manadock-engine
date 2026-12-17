@@ -1,0 +1,52 @@
+load("//tools:macos.bzl", "runtime_archive", "runtime_bundle")
+
+RUNTIME_VERSION = "0.1.5"
+RELEASE_URL = "https://github.com/manadock-engine/manadock-engine/releases/download"
+
+genrule(
+    name = "game_icon",
+    srcs = ["Resources/MTGO.ico"],
+    outs = ["Resources/GameIcon.icns"],
+    tools = ["//tools:icons"],
+    cmd = '"$(location //tools:icons)" "$(location Resources/MTGO.ico)" "$@"',
+    tags = ["requires-darwin", "no-remote"],
+)
+
+runtime_bundle(
+    name = "runtime",
+    wine = "//third_party/wine:wine",
+    sevenzip = "//third_party/sevenzip:sevenzip",
+    d3d9 = "//third_party/dxvk:d3d9",
+    manifest = "Runtime/Wine/runtime.json",
+    infoplist = "Runtime/Wine/Wine.plist",
+    icon = ":game_icon",
+)
+
+runtime_archive(
+    name = "runtime_arm64",
+    runtime = ":runtime",
+    version = RUNTIME_VERSION,
+    architecture = "arm64",
+    release_url = RELEASE_URL,
+    visibility = ["//visibility:public"],
+)
+
+runtime_bundle(
+    name = "runtime_intel",
+    architecture = "x86_64",
+    wine = "//third_party/wine:wine_x86_64",
+    sevenzip = "//third_party/sevenzip:sevenzip",
+    d3d9 = "//third_party/dxvk:d3d9_x86_64",
+    manifest = "Runtime/Wine/runtime-x86_64.json",
+    infoplist = "Runtime/Wine/Wine.plist",
+    icon = ":game_icon",
+)
+
+runtime_archive(
+    name = "runtime_x86_64",
+    runtime = ":runtime_intel",
+    version = RUNTIME_VERSION,
+    architecture = "x86_64",
+    release_url = RELEASE_URL,
+    visibility = ["//visibility:public"],
+)
