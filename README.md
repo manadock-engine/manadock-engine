@@ -44,7 +44,7 @@ full screen on an iPad or iPhone, with the keys you need at hand and no stale ta
 [See Remote Play](https://manadock.app/remote/?utm_source=github&utm_medium=readme)
 
 <p align="center">
-  <img src="docs/assets/manadock-remote-play.jpg" width="480" alt="The ManaDock window with Remote Play turned on: a QR code and three setup steps">
+  <img src="docs/assets/manadock-remote-play-setup.jpg" width="480" alt="The ManaDock window with Remote Play turned on: a QR code and three setup steps">
 </p>
 
 ## What you can reuse
