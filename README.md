@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/manadock-app.jpg" width="560" alt="ManaDock running MTGO on a Mac">
+  <img src="docs/assets/manadock-devices.webp" width="640" alt="MTGO running in ManaDock on a MacBook, a Studio Display and an iPad with Remote Play">
 </p>
 
 ## What this is
@@ -41,6 +41,10 @@ installs and runs the official MTGO client in one click, free to start.
 **Play from your iPad or iPhone too.** With ManaDock Remote Play (beta), MTGO running on your Mac opens
 full screen on an iPad or iPhone, with the keys you need at hand and no stale taps on a bad connection.
 [See Remote Play](https://manadock.app/remote/?utm_source=github&utm_medium=readme)
+
+<p align="center">
+  <img src="docs/assets/manadock-remote-play.jpg" width="480" alt="The ManaDock window with Remote Play turned on: a QR code and three setup steps">
+</p>
 
 ## What you can reuse
 
