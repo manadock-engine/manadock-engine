@@ -2,7 +2,7 @@
   <img src="docs/assets/manadock-icon.png" width="112" alt="ManaDock icon">
 </p>
 
-<h1 align="center">ManaDock engine</h1>
+<h1 align="center">ManaDock engine: MTGO on Mac, native on Apple Silicon</h1>
 
 <p align="center">
   A native ARM64 Wine runtime for <b>Magic: The Gathering Online</b> on Apple Silicon Macs.<br>
@@ -22,9 +22,15 @@
 
 ## What this is
 
-MTGO is a Windows program built on .NET Framework. On an Apple Silicon Mac, ManaDock runs it with this
-engine: an ARM64 build of Wine with the ARM64 version of .NET Framework, so MTGO's code runs natively,
-without Rosetta. That matters because Apple removes Rosetta in macOS 28.
+**Short answer:** yes, Magic: The Gathering Online (MTGO) runs on a Mac. Wizards of the Coast makes MTGO
+for Windows only, and [ManaDock](https://manadock.app/?utm_source=github&utm_medium=readme) is a Mac app
+that installs and runs the official MTGO client on macOS in one click. This repository is the engine
+inside it.
+
+MTGO is a Windows program built on .NET Framework and WPF. On an Apple Silicon Mac (M1, M2, M3, M4),
+ManaDock runs it with this engine: an ARM64 build of Wine with the ARM64 version of .NET Framework, so
+MTGO's code runs natively, without Rosetta 2 and without a Windows virtual machine. That matters because
+Apple is phasing out Rosetta for Intel apps.
 
 This repository is the **complete source of that engine**: the Bazel build recipe, the exact upstream
 sources it pins, and the patches we wrote while chasing MTGO bugs on real Macs.
@@ -63,10 +69,33 @@ The build also wires MoltenVK (with the MetalVulkan patches) and DXVK into the r
 
 ### What is not here
 
-The ManaDock app itself (installer, launcher, settings, updates, Remote Play, licensing) is a separate,
-closed program and is not part of this repository. Neither is the MTGO-OSX launcher the recipe came from:
-this repository builds the engine only. This engine runs MTGO; it does not install it, and it
-contains no MTGO or Microsoft files: both are downloaded from their publishers on the user's Mac.
+This repository builds the engine only. The ManaDock app (installer, launcher, settings, updates,
+Remote Play, licensing) is a separate, closed program and is not included.
+
+The engine runs MTGO but does not install it, and it contains no MTGO or Microsoft files: both are
+downloaded from their publishers on the user's Mac.
+
+## FAQ
+
+**Can I play MTGO on a Mac?**
+Yes. ManaDock installs the official MTGO client and runs it on macOS, on Apple Silicon and Intel Macs.
+You sign in with your usual MTGO account; your collection and tickets stay on Wizards' servers.
+
+**Does MTGO need Rosetta, Parallels, CrossOver or Boot Camp on a Mac?**
+Not with ManaDock on Apple Silicon: this engine runs MTGO natively on ARM64. No Windows licence and no
+virtual machine are needed.
+
+**Is this an official Wizards of the Coast product?**
+No. ManaDock is independent. It runs the official MTGO client downloaded from its publisher; it does not
+change the game or its files.
+
+**Can I build ManaDock from this repository?**
+No. This repository builds the engine only. The app (installer, settings, updates, Remote Play) is a
+separate program: [download ManaDock](https://manadock.app/?utm_source=github&utm_medium=readme).
+
+**Can I use these patches in my own Wine build?**
+Yes. The Wine patches are LGPL-2.1-or-later, like Wine, and most of them help any WPF or .NET Framework
+program on macOS. See [What you can reuse](#what-you-can-reuse).
 
 ## Build it
 
