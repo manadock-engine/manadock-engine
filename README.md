@@ -17,7 +17,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/manadock-devices.webp" width="640" alt="MTGO running in ManaDock on a MacBook, a Studio Display and an iPad with Remote Play">
+  <img src="docs/assets/manadock-devices.webp" width="640" alt="MTGO running in ManaDock on a MacBook, a Studio Display and an iPad with Remote Play"><br>
+  <sub>How MTGO plays with ManaDock on different devices: a MacBook, a Mac with a Studio Display, and an iPad with Remote Play</sub>
 </p>
 
 ## What this is
